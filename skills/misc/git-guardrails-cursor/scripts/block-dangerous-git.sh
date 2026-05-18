@@ -1,0 +1,33 @@
+#!/bin/bash
+# Cursor beforeShellExecution hook — blocks dangerous git commands.
+set -euo pipefail
+
+INPUT=$(cat)
+COMMAND=$(echo "$INPUT" | jq -r '.command // empty')
+
+if [ -z "$COMMAND" ]; then
+  echo '{ "permission": "allow" }'
+  exit 0
+fi
+
+DANGEROUS_PATTERNS=(
+  "git push"
+  "git reset --hard"
+  "git clean -fd"
+  "git clean -f"
+  "git branch -D"
+  "git checkout \\."
+  "git restore \\."
+  "push --force"
+  "reset --hard"
+)
+
+for pattern in "${DANGEROUS_PATTERNS[@]}"; do
+  if echo "$COMMAND" | grep -qE "$pattern"; then
+    echo "BLOCKED: '$COMMAND' matches dangerous pattern '$pattern'. The user has prevented you from doing this." >&2
+    exit 2
+  fi
+done
+
+echo '{ "permission": "allow" }'
+exit 0
